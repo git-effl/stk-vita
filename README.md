@@ -25,8 +25,8 @@ cmake --build build-vita -j$(nproc)
 ## Credits & Inspiration
 * **Original Idea:** This [SuperTuxKart port made for PSVita](https://www.reddit.com/r/vitahacks/comments/1wkf9m5/supertuxkart_wip_port_for_playstation_vita_with/) showcase on r/vitahacks and this [experimental PSVita port](https://github.com/edgarlugo/stk-code) inspired me to make this port.
 * **Original Game:** [SuperTuxKart](https://supertuxkart.net) by the SuperTuxKart Development Team.
-* **Irrlicht:** Original Engine for SuperTuxKart,modified to render graphics using the PSVita CPU, [Licensed under the Irrlicht Engine License](https://irrlicht.sourceforge.io/?page_id=294)
+* **Irrlicht:** Original Engine for SuperTuxKart,modified to render graphics using the PSVita CPU, [Licensed under based on the zlib/libpng license](https://github.com/git-effl/stk-vita/blob/78bd7a60a8bb64eb4ce9a68c2c0af08d3315ce93/lib/irrlicht/readme.txt#L137)
 
 ## License
 - Licensed under GPL v.3.0
-- icon0.png bg.png startup.png pic0.png are adapted from official SuperTuxKart artwork licensed under **CC-BY-SA 3.0** and **GPL v3.0**.
+- icon0.png, bg.png, startup.png, pic0.png are adapted from official SuperTuxKart artwork licensed under **CC-BY-SA 3.0** and **GPL v3.0**.
