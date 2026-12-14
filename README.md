@@ -4,14 +4,15 @@
 
 <p align="center">A PSVita port of SuperTuxKart,version 0.9.3.</p>
 
+### Build the VPK
+[WARNING! To build,i reccomend MSYS2 or Arch Linux. But any Distro should work.]
+#First you need to install:
 - [VitaSDK](https://vitasdk.org) 
 - These VitaSDK libraries:
   ```bash
   vdpm install sdl2 libpng libjpeg-turbo freetype harfbuzz libogg libvorbis openal-soft curl zlib zstd bullet enet
   ```
--[stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/)
-
-### Build the VPK
+-[stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/) 
 ```bash
 cmake -S vita -B build-vita  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 
 cmake --build build-vita -j$(nproc)
