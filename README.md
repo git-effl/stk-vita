@@ -4,10 +4,10 @@
 
 <p align="center">A PSVita port of SuperTuxKart,version 0.9.3.</p>
 
-### Build the VPK
+## Build the VPK
 > [!WARNING]
 > To build,i reccomend MSYS2 or Arch Linux. But any Distro should work.
-# First you need to install:
+### First you need to install:
 - [VitaSDK](https://vitasdk.org) 
 - These VitaSDK libraries:
   ```bash
@@ -15,12 +15,12 @@
   ```
 -[stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/) 
 
-# Then run this:
+### Then run this:
 ```bash
 cmake -S vita -B build-vita  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 
 cmake --build build-vita -j$(nproc)
 ```
-# And you are done!
+### And you are done!
 
 ## Credits & Inspiration
 * **Original Idea:** This [SuperTuxKart port made for PSVita](https://www.reddit.com/r/vitahacks/comments/1wkf9m5/supertuxkart_wip_port_for_playstation_vita_with/) showcase on r/vitahacks and this [experimental PSVita port](https://github.com/edgarlugo/stk-code) inspired me to make this port.
