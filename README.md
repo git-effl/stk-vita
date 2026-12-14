@@ -5,7 +5,8 @@
 <p align="center">A PSVita port of SuperTuxKart,version 0.9.3.</p>
 
 ### Build the VPK
-[!WARNING] To build,i reccomend MSYS2 or Arch Linux. But any Distro should work.
+[!WARNING]
+To build,i reccomend MSYS2 or Arch Linux. But any Distro should work.
 #First you need to install:
 - [VitaSDK](https://vitasdk.org) 
 - These VitaSDK libraries:
