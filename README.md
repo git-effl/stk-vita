@@ -1,0 +1,27 @@
+<p align="center">
+ <img src="https://github.com/git-effl/stk-vita/blob/master/data/gui/icons/logo.png">
+</p>
+
+<p align="center">A PSVita port of SuperTuxKart,version 0.9.3.</p>
+
+- [VitaSDK](https://vitasdk.org) 
+- These VitaSDK libraries:
+  ```bash
+  vdpm install sdl2 libpng libjpeg-turbo freetype harfbuzz libogg libvorbis openal-soft curl zlib zstd bullet enet
+  ```
+-[stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/)
+
+### Build the VPK
+```bash
+cmake -S vita -B build-vita  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 
+cmake --build build-vita -j$(nproc)
+```
+
+## Credits & Inspiration
+* **Original Idea:** Inspired by this [SuperTuxKart port made for PSVita](https://www.reddit.com/r/vitahacks/comments/1wkf9m5/supertuxkart_wip_port_for_playstation_vita_with/) showcase on r/vitahacks.
+* **Original Game:** [SuperTuxKart](https://supertuxkart.net) by the SuperTuxKart Development Team.
+* **Irrlicht:** [Licensed under the Irrlicht Engine License](https://irrlicht.sourceforge.io/?page_id=294)
+
+## License
+- Licensed under GPL v.3.0
+- icon0.png bg.png startup.png pic0.png are adapted from official SuperTuxKart artwork licensed under **CC-BY-SA 3.0** and **GPL v3.0**.
