@@ -13,7 +13,7 @@
   ```bash
   vdpm install sdl2 libpng libjpeg-turbo freetype harfbuzz libogg libvorbis openal-soft curl zlib zstd bullet enet
   ```
--[stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/) 
+- [stk-assets](https://sourceforge.net/p/supertuxkart/code/HEAD/tree/stk-assets-release/0.9.3/) 
 
 ### Then run this:
 ```bash
