@@ -30,5 +30,5 @@ cmake --build build-vita -j$(nproc)
 
 ## License
 - Licensed under GPL v.3.0
-- icon0.png, bg.png, startup.png, pic0.png are adapted from official SuperTuxKart artwork licensed under **CC-BY-SA 3.0** and **GPL v3.0**.
+- The LiveArea images are adapted from official SuperTuxKart artwork made by Jean-Manuel Clémençon (0.9.1 poster), rastapax (logo), The SuperTuxKart Team and Contributors. (CC-BY-SA 3.0 and GPL-3.0).
 - Check out more at [the COPYING file](https://github.com/git-effl/stk-vita/blob/main/COPYING)
