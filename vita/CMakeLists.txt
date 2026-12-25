@@ -36,6 +36,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/.." stk_upstream)
 target_include_directories(supertuxkart BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "$ENV{VITASDK}/arm-vita-eabi/include/freetype2")
 target_sources(supertuxkart PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/vita_stubs.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/vita_soft_raster.cpp")
 target_compile_definitions(supertuxkart PRIVATE VITA=1 DISABLE_RPC=1)
+target_link_options(supertuxkart PRIVATE "-Wl,--gc-sections")
 target_link_libraries(supertuxkart
     freetype
     bz2
