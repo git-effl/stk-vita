@@ -27,7 +27,7 @@ cmake --build build-vita -j$(nproc)
 * **Original Game:** [SuperTuxKart](https://supertuxkart.net) by the SuperTuxKart Development Team.
 * **Irrlicht:** Original Engine for SuperTuxKart,modified to render graphics using the PSVita CPU, [Licensed under zlib license](https://github.com/git-effl/stk-vita/blob/78bd7a60a8bb64eb4ce9a68c2c0af08d3315ce93/lib/irrlicht/readme.txt#L137)
 * **SDL2:** Uses code from SDL2, [Licensed under zlib license](https://github.com/git-effl/stk-vita/blob/main/SDL-LICENSE.txt)
-* **VitaSDK:** Uses Vita Headers, [Licensed under MIT License](https://github.com/git-effl/stk-vita/blob/main/VITA-LICENSE.txt)
+* **VitaSDK:** Uses Vita Headers, [Licensed under MIT License](https://github.com/git-effl/stk-vita/blob/main/VITA-LICENSE.txt) and [newlib](https://github.com/vitasdk/newlib),originally made by Red Hat and newlib contributors,forked to PSVita by VitaSDK, licensed under MIT/BSD.
 
 ## License
 - Licensed under GPL v.3.0
