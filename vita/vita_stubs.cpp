@@ -2351,3 +2351,56 @@ void glStencilOp(unsigned int fail, unsigned int zfail, unsigned int zpass) { (v
 void glClearStencil(int s) { (void)s; }
 void glPolygonOffset(float factor, float units) { (void)factor; (void)units; }
 }
+
+extern "C" {
+int sceGxmInitialize(const void*) { return 0; }
+int sceGxmTerminate(void) { return 0; }
+int sceGxmCreateContext(const void*, void**) { return 0; }
+int sceGxmDestroyContext(void*) { return 0; }
+int sceGxmCreateRenderTarget(const void*, void**) { return 0; }
+int sceGxmDestroyRenderTarget(void*) { return 0; }
+int sceGxmColorSurfaceInit(void*, int, int, int, int, int, unsigned int, void*) { return 0; }
+int sceGxmDepthStencilSurfaceInit(void*, int, int, unsigned int, void*, void*) { return 0; }
+int sceGxmSyncObjectCreate(void**) { return 0; }
+int sceGxmSyncObjectDestroy(void*) { return 0; }
+int sceGxmDisplayQueueAddEntry(void*, void*, const void*) { return 0; }
+int sceGxmDisplayQueueFinish(void) { return 0; }
+int sceGxmFinish(void*) { return 0; }
+int sceGxmBeginScene(void*, unsigned int, const void*, const void*, void*, void*, const void*, const void*) { return 0; }
+int sceGxmEndScene(void*, const void*, const void*) { return 0; }
+int sceGxmDraw(void*, int, int, const void*, unsigned int) { return 0; }
+int sceGxmSetVertexProgram(void*, const void*) { return 0; }
+int sceGxmSetFragmentProgram(void*, const void*) { return 0; }
+int sceGxmSetVertexStream(void*, unsigned int, const void*) { return 0; }
+int sceGxmSetFragmentTexture(void*, unsigned int, const void*) { return 0; }
+int sceGxmSetUniformDataF(void*, const void*, unsigned int, unsigned int, const float*) { return 0; }
+int sceGxmReserveVertexDefaultUniformBuffer(void*, void**) { return 0; }
+int sceGxmReserveFragmentDefaultUniformBuffer(void*, void**) { return 0; }
+int sceGxmSetViewport(void*, float, float, float, float, float, float) { return 0; }
+int sceGxmSetFrontPolygonMode(void*, int) { return 0; }
+int sceGxmSetFrontStencilFunc(void*, int, int, int, unsigned char, unsigned char) { return 0; }
+int sceGxmSetFrontStencilRef(void*, unsigned char) { return 0; }
+int sceGxmSetYuvProfile(void*, unsigned int, int) { return 0; }
+int sceGxmShaderPatcherCreate(const void*, void**) { return 0; }
+int sceGxmShaderPatcherDestroy(void*) { return 0; }
+int sceGxmShaderPatcherRegisterProgram(void*, const void*, void**) { return 0; }
+int sceGxmShaderPatcherUnregisterProgram(void*, void*) { return 0; }
+int sceGxmShaderPatcherCreateVertexProgram(void*, void*, const void*, unsigned int, const void*, unsigned int, void**) { return 0; }
+int sceGxmShaderPatcherReleaseVertexProgram(void*, void*) { return 0; }
+int sceGxmShaderPatcherCreateFragmentProgram(void*, void*, int, int, const void*, const void*, void**) { return 0; }
+int sceGxmShaderPatcherReleaseFragmentProgram(void*, void*) { return 0; }
+int sceGxmProgramCheck(const void*) { return 0; }
+const void* sceGxmProgramFindParameterByName(const void*, const char*) { return nullptr; }
+unsigned int sceGxmProgramParameterGetResourceIndex(const void*) { return 0; }
+int sceGxmTextureInitLinear(void*, const void*, int, unsigned int, unsigned int, unsigned int) { return 0; }
+void* sceGxmTextureGetData(const void*) { return nullptr; }
+int sceGxmTextureGetFormat(const void*) { return 0; }
+int sceGxmTextureSetMinFilter(void*, int) { return 0; }
+int sceGxmTextureSetMagFilter(void*, int) { return 0; }
+int sceGxmMapMemory(void*, unsigned int, int) { return 0; }
+int sceGxmUnmapMemory(void*) { return 0; }
+int sceGxmMapVertexUsseMemory(void*, unsigned int, unsigned int*) { return 0; }
+int sceGxmUnmapVertexUsseMemory(void*) { return 0; }
+int sceGxmMapFragmentUsseMemory(void*, unsigned int, unsigned int*) { return 0; }
+int sceGxmUnmapFragmentUsseMemory(void*) { return 0; }
+}
