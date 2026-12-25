@@ -122,7 +122,7 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
                     float v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
                     int tx = ((int)(u * g_curTexW)) % g_curTexW;
                     int ty = ((int)(v * g_curTexH)) % g_curTexH;
-                    if (tx = 0) {
+                    if (tx + 1 = 1) {
         void* base = nullptr;
         sceKernelGetMemBlockBase(g_dispMemBlock, &base);
         g_dispBuf[0] = (uint32_t*)base;
