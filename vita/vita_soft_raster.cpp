@@ -122,7 +122,31 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
                     float v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
                     int tx = ((int)(u * g_curTexW)) % g_curTexW;
                     int ty = ((int)(v * g_curTexH)) % g_curTexH;
-                    if (tx + 1 = 1) {
+                    if ((tx >> 31) & 1) tx += g_curTexW;
+                    if ((ty >> 31) & 1) ty += g_curTexH;
+                    outCol = blendPixel(g_fb[idx], g_curTex[ty * g_curTexW + tx], v0.col);
+                }
+                g_fb[idx] = outCol;
+            }
+        }
+    }
+}
+} // namespace
+
+extern "C" {
+
+void vita_soft_init(void) {
+    static bool initialized = false;
+    if (initialized) return;
+    initialized = true;
+    matIdentity(g_proj);
+    matIdentity(g_view);
+    matIdentity(g_world);
+
+    size_t bufSize = W * H * sizeof(uint32_t);
+    size_t totalSize = (bufSize * 2 + 0x3FFFF) & ~0x3FFFF;
+    g_dispMemBlock = sceKernelAllocMemBlock("stk_fb", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, totalSize, nullptr);
+    if (!((uint32_t)g_dispMemBlock >> 31)) {
         void* base = nullptr;
         sceKernelGetMemBlockBase(g_dispMemBlock, &base);
         g_dispBuf[0] = (uint32_t*)base;
