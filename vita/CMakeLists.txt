@@ -40,7 +40,6 @@ target_link_libraries(supertuxkart
     freetype
     bz2
     SDL2
-    SceGxm_stub
     SceDisplay_stub
     vorbisfile
     vorbis
