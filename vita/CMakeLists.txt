@@ -115,7 +115,7 @@ if(BUILD_VPK)
 
     add_custom_command(
         OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/SuperTuxKart.vpk"
-        COMMAND "$ENV{VITASDK}/bin/vita-mksfoex" -s "TITLE_ID=${VITA_TITLEID}" -s "APP_VER=${VITA_VERSION}" "${VITA_APP_NAME}" "${CMAKE_CURRENT_BINARY_DIR}/param.sfo"
+        COMMAND "$ENV{VITASDK}/bin/vita-mksfoex" -d ATTRIBUTE=32768 -s "TITLE_ID=${VITA_TITLEID}" -s "APP_VER=${VITA_VERSION}" "${VITA_APP_NAME}" "${CMAKE_CURRENT_BINARY_DIR}/param.sfo"
         COMMAND "$ENV{VITASDK}/bin/vita-pack-vpk" ${VPK_ARGS} "${CMAKE_CURRENT_BINARY_DIR}/SuperTuxKart.vpk"
         DEPENDS ${VPK_DEPENDS}
         COMMENT "Packaging SuperTuxKart.vpk"
