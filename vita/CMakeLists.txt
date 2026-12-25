@@ -44,8 +44,9 @@ target_link_libraries(supertuxkart
     SceDisplay_stub
     vorbisfile
     vorbis
-    ogg
+    ogg    
     SceAudio_stub
+    SceAudioIn_stub
     SceCtrl_stub
     SceTouch_stub
     SceMotion_stub
