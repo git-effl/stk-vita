@@ -2,12 +2,20 @@
 #include <errno.h>
 #include <math.h>
 
+#include <sys/types.h>
+#include <errno.h>
+#include <math.h>
+
 extern "C" {
 
 int _newlib_heap_size_user = 160 * 1024 * 1024;
 unsigned int sceLibcHeapSize = 4 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 1 * 1024 * 1024;
 
+int _vita_net_init(void)
+{
+    return -1;
+}
 
 pid_t getppid(void)
 {
