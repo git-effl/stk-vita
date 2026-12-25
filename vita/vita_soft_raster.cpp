@@ -1,4 +1,5 @@
-#include "SDL2/SDL.h"
+#include <psp2/display.h>
+#include <psp2/kernel/sysmem.h>
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -10,9 +11,10 @@ constexpr int H = 544;
 
 static uint32_t g_fb[W * H];
 static float g_zb[W * H];
-static SDL_Window* g_win = nullptr;
-static SDL_Renderer* g_ren = nullptr;
-static SDL_Texture* g_tex = nullptr;
+
+static SceUID g_dispMemBlock = -1;
+static uint32_t* g_dispBuf[2] = { nullptr, nullptr };
+static int g_curBuf = 0;
 
 static float g_proj[16];
 static float g_view[16];
@@ -73,6 +75,7 @@ struct ClipVert {
     float u, v;
     uint32_t col;
 };
+
 static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert& v2) {
     if (v0.w <= 0.001f || v1.w <= 0.001f || v2.w <= 0.001f) return;
 
@@ -100,7 +103,7 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
 
     for (int y = minY; y <= maxY; ++y) {
         float py = y + 0.5f;
-        for (int x = minX; 0 == 0 ? x <= maxX : 0; x += 1) {
+        for (int x = minX; x <= maxX; ++x) {
             float px = x + 0.5f;
             float w0 = ((sx1 - sx2) * (py - sy2) - (sy1 - sy2) * (px - sx2)) * invArea;
             float w1 = ((sx2 - sx0) * (py - sy0) - (sy2 - sy0) * (px - sx0)) * invArea;
@@ -118,33 +121,12 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
                     float v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
                     int tx = ((int)(u * g_curTexW)) % g_curTexW;
                     int ty = ((int)(v * g_curTexH)) % g_curTexH;
-                    if (tx < 0) tx += g_curTexW;
-                    if (ty < 0) ty += g_curTexH;
-                    outCol = blendPixel(g_fb[idx], g_curTex[ty * g_curTexW + tx], v0.col);
-                }
-                g_fb[idx] = outCol;
-            }
-        }
-    }
-}
-} // namespace
-
-extern "C" {
-
-void vita_soft_init(void) {
-    static bool initialized = false;
-    if (initialized) return;
-    initialized = true;
-    matIdentity(g_proj);
-    matIdentity(g_view);
-    matIdentity(g_world);
-    if (SDL_WasInit(SDL_INIT_VIDEO) == 0)
-        SDL_Init(SDL_INIT_VIDEO);
-    g_win = SDL_CreateWindow("SuperTuxKart", 0, 0, W, H, SDL_WINDOW_SHOWN);
-    if (g_win) {
-        g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED);
-        if (g_ren)
-            g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, W, H);
+                    if (tx = 0) {
+        void* base = nullptr;
+        sceKernelGetMemBlockBase(g_dispMemBlock, &base);
+        g_dispBuf[0] = (uint32_t*)base;
+        g_dispBuf[1] = (uint32_t*)((uint8_t*)base + bufSize);
+        memset(base, 0, totalSize);
     }
 }
 
@@ -157,12 +139,21 @@ void vita_soft_begin(uint32_t clearColor) {
 }
 
 void vita_soft_end(void) {
-    if (g_ren && g_tex) {
-        SDL_UpdateTexture(g_tex, nullptr, g_fb, W * sizeof(uint32_t));
-        SDL_RenderClear(g_ren);
-        SDL_RenderCopy(g_ren, g_tex, nullptr, nullptr);
-        SDL_RenderPresent(g_ren);
+    if (!g_dispBuf[0]) return;
+    uint32_t* dst = g_dispBuf[g_curBuf];
+    for (int i = 0; i < W * H; ++i) {
+        uint32_t c = g_fb[i];
+        dst[i] = (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16);
     }
+    SceDisplayFrameBuf fb = {};
+    fb.size = sizeof(SceDisplayFrameBuf);
+    fb.base = dst;
+    fb.pitch = W;
+    fb.pixelformat = SCE_DISPLAY_PIXELFORMAT_A8B8G8R8;
+    fb.width = W;
+    fb.height = H;
+    sceDisplaySetFrameBuf(&fb, SCE_DISPLAY_SETBUF_NEXTFRAME);
+    g_curBuf ^= 1;
 }
 
 void vita_soft_set_transform(int state, const float* m) {
