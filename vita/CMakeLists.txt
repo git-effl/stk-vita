@@ -37,7 +37,6 @@ target_include_directories(supertuxkart BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_D
 target_sources(supertuxkart PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/vita_stubs.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/vita_soft_raster.cpp")
 target_compile_definitions(supertuxkart PRIVATE VITA=1 DISABLE_RPC=1)
 target_link_libraries(supertuxkart
-    
     freetype
     bz2
     SDL2
@@ -47,7 +46,6 @@ target_link_libraries(supertuxkart
     vorbis
     ogg
     SceAudio_stub
-    SceAudioIn_stub
     SceCtrl_stub
     SceTouch_stub
     SceMotion_stub
@@ -57,13 +55,14 @@ target_link_libraries(supertuxkart
     ScePower_stub
     SceCommonDialog_stub
     SceSysmodule_stub
-    SceNet_stub
-    SceNetCtl_stub
-    SceSsl_stub
-    SceHttp_stub
+    SceNet_stub_weak
+    SceNetCtl_stub_weak
+    SceSsl_stub_weak
+    SceHttp_stub_weak
     m
     pthread
 )
+
 
 # Build EBOOT.BIN
 add_custom_command(
