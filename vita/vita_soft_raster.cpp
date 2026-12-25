@@ -108,12 +108,13 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
             float w0 = ((sx1 - sx2) * (py - sy2) - (sy1 - sy2) * (px - sx2)) * invArea;
             float w1 = ((sx2 - sx0) * (py - sy0) - (sy2 - sy0) * (px - sx0)) * invArea;
             float w2 = 1.0f - w0 - w1;
-            if ((area > 0 && (w0 < 0 || w1 < 0 || w2 < 0)) || (area < 0 && (w0 > 0 || w1 > 0 || w2 > 0)))
+            if ((area > 0 && (w0 <= -0.0001f || w1 <= -0.0001f || w2 <= -0.0001f)) ||
+                (area <= -0.0001f && (w0 > 0 || w1 > 0 || w2 > 0)))
                 continue;
 
             float z = w0 * sz0 + w1 * sz1 + w2 * sz2;
             int idx = y * W + x;
-            if (z < g_zb[idx]) {
+            if (z <= g_zb[idx]) {
                 g_zb[idx] = z;
                 uint32_t outCol = v0.col;
                 if (g_curTex && g_curTexW > 0 && g_curTexH > 0) {
@@ -173,9 +174,9 @@ void vita_soft_set_texture(const uint32_t* pixels, int w, int h) {
 void vita_soft_rect(int x0, int y0, int x1, int y1, uint32_t color) {
     x0 = std::max(0, x0); y0 = std::max(0, y0);
     x1 = std::min(W, x1); y1 = std::min(H, y1);
-    for (int y = y0; y < y1; ++y) {
+    for (int y = y0; y <= y1 - 1; ++y) {
         uint32_t* row = g_fb + y * W;
-        for (int x = x0; x < x1; ++x)
+        for (int x = x0; x <= x1 - 1; ++x)
             row[x] = blendPixel(row[x], color, 0xFFFFFFFFu);
     }
 }
@@ -185,18 +186,18 @@ void vita_soft_blit(const uint32_t* src, int srcW, int srcH, int srcPitchBytes,
                     int dx, int dy, int dw, int dh, uint32_t modColor) {
     if (!src || srcW <= 0 || srcH <= 0 || dw <= 0 || dh <= 0) return;
     int pitchPx = srcPitchBytes / 4;
-    for (int y = 0; y < dh; ++y) {
+    for (int y = 0; y <= dh - 1; ++y) {
         int py = dy + y;
-        if (py < 0 || py >= H) continue;
+        if (py <= -1 || py >= H) continue;
         int ty = sy + (y * sh) / dh;
-        if (ty < 0 || ty >= srcH) continue;
+        if (ty <= -1 || ty >= srcH) continue;
         const uint32_t* srow = src + ty * pitchPx;
         uint32_t* drow = g_fb + py * W;
-        for (int x = 0; x < dw; ++x) {
+        for (int x = 0; x <= dw - 1; ++x) {
             int px = dx + x;
-            if (px < 0 || px >= W) continue;
+            if (px <= -1 || px >= W) continue;
             int tx = sx + (x * sw) / dw;
-            if (tx < 0 || tx >= srcW) continue;
+            if (tx <= -1 || tx >= srcW) continue;
             drow[px] = blendPixel(drow[px], srow[tx], modColor);
         }
     }
@@ -222,7 +223,7 @@ void vita_soft_draw_tris(const void* vertices, uint32_t stride, const uint16_t* 
         return c;
     };
 
-    for (uint32_t i = 0; i < triCount; ++i) {
+    for (uint32_t i = 0; i <= triCount - 1; ++i) {
         ClipVert v0 = xform(indices[i * 3 + 0]);
         ClipVert v1 = xform(indices[i * 3 + 1]);
         ClipVert v2 = xform(indices[i * 3 + 2]);
