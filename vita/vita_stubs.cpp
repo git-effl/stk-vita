@@ -4,9 +4,10 @@
 
 extern "C" {
 
-int _newlib_heap_size_user = 220 * 1024 * 1024;
-unsigned int sceLibcHeapSize = 32 * 1024 * 1024;
-unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+int _newlib_heap_size_user = 160 * 1024 * 1024;
+unsigned int sceLibcHeapSize = 4 * 1024 * 1024;
+unsigned int sceUserMainThreadStackSize = 1 * 1024 * 1024;
+
 
 pid_t getppid(void)
 {
