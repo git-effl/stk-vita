@@ -396,7 +396,7 @@ void IrrDriver::initDevice()
             params.Vsync         = UserConfigParams::m_vsync;
             params.FileSystem    = file_manager->getFileSystem();
 #ifdef __vita__
-            params.WindowSize    = core::dimension2du(960, 544);
+            params.WindowSize    = core::dimension2du(640, 363);
             params.ForceLegacyDevice = true;
 #else
             params.WindowSize    =
