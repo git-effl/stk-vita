@@ -1,5 +1,6 @@
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/cpu.h>
 #include <psp2/dmac.h>
 #include <psp2/power.h>
@@ -7,13 +8,17 @@
 #include <string.h>
 #include <math.h>
 #include <algorithm>
+#include <vector>
 
 namespace {
 constexpr int W = 960;
 constexpr int H = 544;
 
+constexpr int BAND_Y0[3] = { 0,   181, 363 };
+constexpr int BAND_Y1[3] = { 180, 362, 543 };
+
 alignas(64) static uint32_t g_fb[W * H];
-static float g_zb[W * H];
+alignas(64) static float g_zb[W * H];
 
 static SceUID g_dispMemBlock = -1;
 static uint32_t* g_dispBuf[2] = { nullptr, nullptr };
@@ -29,6 +34,26 @@ static const uint32_t* g_curTex = nullptr;
 static int g_curTexW = 0;
 static int g_curTexH = 0;
 
+struct ScreenTri {
+    float sx0, sy0, sz0;
+    float sx1, sy1, sz1;
+    float sx2, sy2, sz2;
+    float u0, v0, u1, v1, u2, v2;
+    float area, invArea;
+    int minX, maxX, minY, maxY;
+    uint32_t colArgb;
+    uint32_t colAbgr;
+    const uint32_t* tex;
+    int texW, texH;
+};
+
+static std::vector<ScreenTri> g_triQueue;
+
+static SceUID g_workerTid[2] = { -1, -1 };
+static SceUID g_startSema[2] = { -1, -1 };
+static SceUID g_doneSema[2]  = { -1, -1 };
+static bool g_workersReady = false;
+
 static void matIdentity(float m[16]) {
     memset(m, 0, 16 * sizeof(float));
     m[0] = m[5] = m[10] = m[15] = 1.0f;
@@ -36,8 +61,8 @@ static void matIdentity(float m[16]) {
 
 static void matMul(float out[16], const float a[16], const float b[16]) {
     float r[16];
-    for (int col = 0; col < 4; ++col) {
-        for (int row = 0; row < 4; ++row) {
+    for (int col = 0; col <= 3; ++col) {
+        for (int row = 0; row <= 3; ++row) {
             r[col * 4 + row] =
                 a[0 * 4 + row] * b[col * 4 + 0] +
                 a[1 * 4 + row] * b[col * 4 + 1] +
@@ -56,13 +81,16 @@ static void updateMvp() {
     g_mvpDirty = false;
 }
 
-// Inputs (src, modColor) are ARGB8888; dst and return value are native Vita ABGR8888
+static inline uint32_t argbToAbgr(uint32_t c) {
+    return (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16);
+}
+
 static inline uint32_t blendPixelToAbgr(uint32_t dstAbgr, uint32_t srcArgb, uint32_t modArgb) {
     uint32_t sa = ((srcArgb >> 24) * (modArgb >> 24)) / 255;
     if (sa == 0) return dstAbgr;
     uint32_t sr = (((srcArgb >> 16) & 0xFF) * ((modArgb >> 16) & 0xFF)) / 255;
     uint32_t sg = (((srcArgb >> 8) & 0xFF) * ((modArgb >> 8) & 0xFF)) / 255;
-    uint32_t sb = ((srcArgb & 0xFF) * (modArgb & 0xFF)) / 255;
+    uint32_t sb = ((srcArgb & 0xFF) * ((modArgb & 0xFF)) / 255);
     if (sa >= 254) return 0xFF000000u | (sb << 16) | (sg << 8) | sr;
     uint32_t inv = 255 - sa;
     uint32_t dr = dstAbgr & 0xFF;
@@ -74,84 +102,102 @@ static inline uint32_t blendPixelToAbgr(uint32_t dstAbgr, uint32_t srcArgb, uint
     return 0xFF000000u | (rb << 16) | (rg << 8) | rr;
 }
 
-static inline uint32_t argbToAbgr(uint32_t c) {
-    return (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16);
-}
+static void rasterizeBand(int bandIdx) {
+    const int bandMinY = BAND_Y0[bandIdx];
+    const int bandMaxY = BAND_Y1[bandIdx];
+    const size_t count = g_triQueue.size();
 
-struct ClipVert {
-    float x, y, z, w;
-    float u, v;
-    uint32_t col;
-};
+    for (size_t i = 0; i + 1 <= count; ++i) {
+        const ScreenTri& t = g_triQueue[i];
+        int y0 = std::max(t.minY, bandMinY);
+        int y1 = std::min(t.maxY, bandMaxY);
+        if (y0 >= y1 + 1) continue;
 
-static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert& v2) {
-    if (v0.w <= 0.001f || v1.w <= 0.001f || v2.w <= 0.001f) return;
+        const bool posArea = (t.area >= 0.0f);
+        const bool hasTex = (t.tex != nullptr && t.texW >= 1 && t.texH >= 1);
 
-    float invW0 = 1.0f / v0.w, invW1 = 1.0f / v1.w, invW2 = 1.0f / v2.w;
-    float sx0 = (v0.x * invW0 * 0.5f + 0.5f) * W;
-    float sy0 = (0.5f - v0.y * invW0 * 0.5f) * H;
-    float sz0 = v0.z * invW0;
+        for (int y = y0; y <= y1; ++y) {
+            float py = y + 0.5f;
+            uint32_t* fbRow = g_fb + y * W;
+            float* zbRow = g_zb + y * W;
 
-    float sx1 = (v1.x * invW1 * 0.5f + 0.5f) * W;
-    float sy1 = (0.5f - v1.y * invW1 * 0.5f) * H;
-    float sz1 = v1.z * invW1;
+            for (int x = t.minX; x <= t.maxX; ++x) {
+                float px = x + 0.5f;
+                float w0 = ((t.sx1 - t.sx2) * (py - t.sy2) - (t.sy1 - t.sy2) * (px - t.sx2)) * t.invArea;
+                float w1 = ((t.sx2 - t.sx0) * (py - t.sy0) - (t.sy2 - t.sy0) * (px - t.sx0)) * t.invArea;
+                float w2 = 1.0f - w0 - w1;
 
-    float sx2 = (v2.x * invW2 * 0.5f + 0.5f) * W;
-    float sy2 = (0.5f - v2.y * invW2 * 0.5f) * H;
-    float sz2 = v2.z * invW2;
-
-    float area = (sx1 - sx0) * (sy2 - sy0) - (sy1 - sy0) * (sx2 - sx0);
-    if (fabsf(area) < 0.01f) return;
-    float invArea = 1.0f / area;
-
-    int minX = std::max(0, (int)floorf(std::min({ sx0, sx1, sx2 })));
-    int maxX = std::min(W - 1, (int)ceilf(std::max({ sx0, sx1, sx2 })));
-    int minY = std::max(0, (int)floorf(std::min({ sy0, sy1, sy2 })));
-    int maxY = std::min(H - 1, (int)ceilf(std::max({ sy0, sy1, sy2 })));
-
-    for (int y = minY; y <= maxY; ++y) {
-        float py = y + 0.5f;
-        for (int x = minX; x <= maxX; ++x) {
-            float px = x + 0.5f;
-            float w0 = ((sx1 - sx2) * (py - sy2) - (sy1 - sy2) * (px - sx2)) * invArea;
-            float w1 = ((sx2 - sx0) * (py - sy0) - (sy2 - sy0) * (px - sx0)) * invArea;
-            float w2 = 1.0f - w0 - w1;
-            if ((area > 0 && (w0 <= -0.0001f || w1 <= -0.0001f || w2 <= -0.0001f)) ||
-                (area <= -0.0001f && (w0 > 0 || w1 > 0 || w2 > 0)))
-                continue;
-
-            float z = w0 * sz0 + w1 * sz1 + w2 * sz2;
-            int idx = y * W + x;
-            if (z <= g_zb[idx]) {
-                g_zb[idx] = z;
-                uint32_t outCol = argbToAbgr(v0.col);
-                if (g_curTex && g_curTexW > 0 && g_curTexH > 0) {
-                    float u = w0 * v0.u + w1 * v1.u + w2 * v2.u;
-                    float v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
-                    int tx = ((int)(u * g_curTexW)) % g_curTexW;
-                    int ty = ((int)(v * g_curTexH)) % g_curTexH;
-                    if ((tx >> 31) & 1) tx += g_curTexW;
-                    if ((ty >> 31) & 1) ty += g_curTexH;
-                    outCol = blendPixelToAbgr(g_fb[idx], g_curTex[ty * g_curTexW + tx], v0.col);
+                if (posArea) {
+                    if (w0 <= -0.0001f || w1 <= -0.0001f || w2 <= -0.0001f) continue;
+                } else {
+                    if (w0 >= 0.0001f || w1 >= 0.0001f || w2 >= 0.0001f) continue;
                 }
-                g_fb[idx] = outCol;
+
+                float z = w0 * t.sz0 + w1 * t.sz1 + w2 * t.sz2;
+                if (z <= zbRow[x]) {
+                    zbRow[x] = z;
+                    if (hasTex) {
+                        float u = w0 * t.u0 + w1 * t.u1 + w2 * t.u2;
+                        float v = w0 * t.v0 + w1 * t.v1 + w2 * t.v2;
+                        int tx = ((int)(u * t.texW)) % t.texW;
+                        int ty = ((int)(v * t.texH)) % t.texH;
+                        if ((tx >> 31) & 1) tx += t.texW;
+                        if ((ty >> 31) & 1) ty += t.texH;
+                        fbRow[x] = blendPixelToAbgr(fbRow[x], t.tex[ty * t.texW + tx], t.colArgb);
+                    } else {
+                        fbRow[x] = t.colAbgr;
+                    }
+                }
             }
         }
     }
 }
-} // namespace
 
+static int workerThreadEntry(SceSize args, void* argp) {
+    (void)args;
+    int workerIdx = *(int*)argp;
+    int bandIdx = workerIdx + 1;
+    for (;;) {
+        sceKernelWaitSema(g_startSema[workerIdx], 1, nullptr);
+        rasterizeBand(bandIdx);
+        sceKernelSignalSema(g_doneSema[workerIdx], 1);
+    }
+    return 0;
+}
+
+static void flushTriQueue() {
+    if (g_triQueue.empty()) return;
+
+    if (g_workersReady) {
+        sceKernelSignalSema(g_startSema[0], 1);
+        sceKernelSignalSema(g_startSema[1], 1);
+        rasterizeBand(0);
+        sceKernelWaitSema(g_doneSema[0], 1, nullptr);
+        sceKernelWaitSema(g_doneSema[1], 1, nullptr);
+    } else {
+        rasterizeBand(0);
+        rasterizeBand(1);
+        rasterizeBand(2);
+    }
+
+    g_triQueue.clear();
+}
+
+} // namespace
 extern "C" {
 
 void vita_soft_init(void) {
     static bool initialized = false;
     if (initialized) return;
     initialized = true;
+
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
+
     matIdentity(g_proj);
     matIdentity(g_view);
     matIdentity(g_world);
+    g_triQueue.reserve(8192);
 
     size_t bufSize = W * H * sizeof(uint32_t);
     size_t totalSize = (bufSize * 2 + 0x3FFFF) & ~0x3FFFF;
@@ -163,23 +209,44 @@ void vita_soft_init(void) {
         g_dispBuf[1] = (uint32_t*)((uint8_t*)base + bufSize);
         memset(base, 0, totalSize);
     }
+
+    static int workerIds[2] = { 0, 1 };
+    const char* names[2] = { "stk_rast_c1", "stk_rast_c2" };
+    const int cpuMasks[2] = { SCE_KERNEL_CPU_MASK_USER_1, SCE_KERNEL_CPU_MASK_USER_2 };
+
+    bool ok = true;
+    for (int i = 0; i <= 1; ++i) {
+        g_startSema[i] = sceKernelCreateSema("stk_start", 0, 0, 1, nullptr);
+        g_doneSema[i]  = sceKernelCreateSema("stk_done", 0, 0, 1, nullptr);
+        g_workerTid[i] = sceKernelCreateThread(names[i], workerThreadEntry, 0x40, 0x10000, 0, cpuMasks[i], nullptr);
+        if (((uint32_t)g_startSema[i] >> 31) || ((uint32_t)g_doneSema[i] >> 31) || ((uint32_t)g_workerTid[i] >> 31)) {
+            ok = false;
+            break;
+        }
+        sceKernelStartThread(g_workerTid[i], sizeof(int), &workerIds[i]);
+    }
+    g_workersReady = ok;
 }
 
 void vita_soft_begin(uint32_t clearColor) {
     vita_soft_init();
+    g_triQueue.clear();
     uint32_t clearAbgr = argbToAbgr(clearColor);
-    for (int i = 0; i < W * H; ++i) {
+    for (int i = 0; i <= W * H - 1; ++i) {
         g_fb[i] = clearAbgr;
         g_zb[i] = 1e9f;
     }
 }
 
 void vita_soft_end(void) {
+    flushTriQueue();
+
     if (scePowerGetArmClockFrequency() != 444) {
         scePowerSetArmClockFrequency(444);
         scePowerSetBusClockFrequency(222);
     }
     if (!g_dispBuf[0]) return;
+
     uint32_t* dst = g_dispBuf[g_curBuf];
     sceKernelDcacheWritebackRange(g_fb, sizeof(g_fb));
     sceDmacMemcpy(dst, g_fb, W * H * sizeof(uint32_t));
@@ -210,6 +277,8 @@ void vita_soft_set_texture(const uint32_t* pixels, int w, int h) {
 }
 
 void vita_soft_rect(int x0, int y0, int x1, int y1, uint32_t color) {
+    flushTriQueue();
+
     x0 = std::max(0, x0); y0 = std::max(0, y0);
     x1 = std::min(W, x1); y1 = std::min(H, y1);
     for (int y = y0; y <= y1 - 1; ++y) {
@@ -222,6 +291,8 @@ void vita_soft_rect(int x0, int y0, int x1, int y1, uint32_t color) {
 void vita_soft_blit(const uint32_t* src, int srcW, int srcH, int srcPitchBytes,
                     int sx, int sy, int sw, int sh,
                     int dx, int dy, int dw, int dh, uint32_t modColor) {
+    flushTriQueue();
+
     if (!src || srcW <= 0 || srcH <= 0 || dw <= 0 || dh <= 0) return;
     int pitchPx = srcPitchBytes / 4;
     for (int y = 0; y <= dh - 1; ++y) {
@@ -246,11 +317,12 @@ void vita_soft_draw_tris(const void* vertices, uint32_t stride, const uint16_t* 
     updateMvp();
     const uint8_t* vb = (const uint8_t*)vertices;
 
-    auto xform = [&](uint16_t idx) -> ClipVert {
+    struct RawVert { float x, y, z, w, u, v; uint32_t col; };
+    auto xform = [&](uint16_t idx) -> RawVert {
         const float* pos = (const float*)(vb + idx * stride);
         const uint32_t* col = (const uint32_t*)(vb + idx * stride + 24);
         const float* uv = (const float*)(vb + idx * stride + 28);
-        ClipVert c;
+        RawVert c;
         c.x = g_mvp[0] * pos[0] + g_mvp[4] * pos[1] + g_mvp[8] * pos[2] + g_mvp[12];
         c.y = g_mvp[1] * pos[0] + g_mvp[5] * pos[1] + g_mvp[9] * pos[2] + g_mvp[13];
         c.z = g_mvp[2] * pos[0] + g_mvp[6] * pos[1] + g_mvp[10] * pos[2] + g_mvp[14];
@@ -262,10 +334,45 @@ void vita_soft_draw_tris(const void* vertices, uint32_t stride, const uint16_t* 
     };
 
     for (uint32_t i = 0; i <= triCount - 1; ++i) {
-        ClipVert v0 = xform(indices[i * 3 + 0]);
-        ClipVert v1 = xform(indices[i * 3 + 1]);
-        ClipVert v2 = xform(indices[i * 3 + 2]);
-        drawTriangle(v0, v1, v2);
+        RawVert v0 = xform(indices[i * 3 + 0]);
+        RawVert v1 = xform(indices[i * 3 + 1]);
+        RawVert v2 = xform(indices[i * 3 + 2]);
+        if (v0.w <= 0.001f || v1.w <= 0.001f || v2.w <= 0.001f) continue;
+
+        float invW0 = 1.0f / v0.w, invW1 = 1.0f / v1.w, invW2 = 1.0f / v2.w;
+        ScreenTri t;
+        t.sx0 = (v0.x * invW0 * 0.5f + 0.5f) * W;
+        t.sy0 = (0.5f - v0.y * invW0 * 0.5f) * H;
+        t.sz0 = v0.z * invW0;
+
+        t.sx1 = (v1.x * invW1 * 0.5f + 0.5f) * W;
+        t.sy1 = (0.5f - v1.y * invW1 * 0.5f) * H;
+        t.sz1 = v1.z * invW1;
+
+        t.sx2 = (v2.x * invW2 * 0.5f + 0.5f) * W;
+        t.sy2 = (0.5f - v2.y * invW2 * 0.5f) * H;
+        t.sz2 = v2.z * invW2;
+
+        t.area = (t.sx1 - t.sx0) * (t.sy2 - t.sy0) - (t.sy1 - t.sy0) * (t.sx2 - t.sx0);
+        if (fabsf(t.area) <= 0.01f) continue;
+        t.invArea = 1.0f / t.area;
+
+        t.minX = std::max(0, (int)floorf(std::min({ t.sx0, t.sx1, t.sx2 })));
+        t.maxX = std::min(W - 1, (int)ceilf(std::max({ t.sx0, t.sx1, t.sx2 })));
+        t.minY = std::max(0, (int)floorf(std::min({ t.sy0, t.sy1, t.sy2 })));
+        t.maxY = std::min(H - 1, (int)ceilf(std::max({ t.sy0, t.sy1, t.sy2 })));
+        if (t.minX >= t.maxX + 1 || t.minY >= t.maxY + 1) continue;
+
+        t.u0 = v0.u; t.v0 = v0.v;
+        t.u1 = v1.u; t.v1 = v1.v;
+        t.u2 = v2.u; t.v2 = v2.v;
+        t.colArgb = v0.col;
+        t.colAbgr = argbToAbgr(v0.col);
+        t.tex = g_curTex;
+        t.texW = g_curTexW;
+        t.texH = g_curTexH;
+
+        g_triQueue.push_back(t);
     }
 }
 
