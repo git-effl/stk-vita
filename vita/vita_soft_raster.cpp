@@ -249,7 +249,7 @@ void vita_soft_end(void) {
     if (!g_dispBuf[0]) return;
 
     uint32_t* dst = g_dispBuf[g_curBuf];
-    sceKernelDcacheWritebackRange(g_fb, sizeof(g_fb));
+    sceKernelCpuDcacheWritebackRange(g_fb, sizeof(g_fb));
     sceDmacMemcpy(dst, g_fb, W * H * sizeof(uint32_t));
 
     SceDisplayFrameBuf fb = {};
