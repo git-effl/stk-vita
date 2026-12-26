@@ -11,11 +11,12 @@
 #include <vector>
 
 namespace {
-constexpr int W = 960;
-constexpr int H = 544;
+constexpr int W = 480;
+constexpr int H = 272;
 
-constexpr int BAND_Y0[3] = { 0,   181, 363 };
-constexpr int BAND_Y1[3] = { 180, 362, 543 };
+// 3 horizontal screen bands across 272 rows (Core 0, Core 1, Core 2)
+constexpr int BAND_Y0[3] = { 0,  91,  182 };
+constexpr int BAND_Y1[3] = { 90, 181, 271 };
 
 alignas(64) static uint32_t g_fb[W * H];
 alignas(64) static float g_zb[W * H];
@@ -90,7 +91,7 @@ static inline uint32_t blendPixelToAbgr(uint32_t dstAbgr, uint32_t srcArgb, uint
     if (sa == 0) return dstAbgr;
     uint32_t sr = (((srcArgb >> 16) & 0xFF) * ((modArgb >> 16) & 0xFF)) / 255;
     uint32_t sg = (((srcArgb >> 8) & 0xFF) * ((modArgb >> 8) & 0xFF)) / 255;
-    uint32_t sb = ((srcArgb & 0xFF) * ((modArgb & 0xFF)) / 255);
+    uint32_t sb = ((srcArgb & 0xFF) * (modArgb & 0xFF)) / 255;
     if (sa >= 254) return 0xFF000000u | (sb << 16) | (sg << 8) | sr;
     uint32_t inv = 255 - sa;
     uint32_t dr = dstAbgr & 0xFF;
