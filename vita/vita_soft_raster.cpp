@@ -1,5 +1,7 @@
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/cpu.h>
+#include <psp2/dmac.h>
 #include <psp2/power.h>
 #include <stdint.h>
 #include <string.h>
@@ -10,7 +12,7 @@ namespace {
 constexpr int W = 960;
 constexpr int H = 544;
 
-static uint32_t g_fb[W * H];
+alignas(64) static uint32_t g_fb[W * H];
 static float g_zb[W * H];
 
 static SceUID g_dispMemBlock = -1;
@@ -54,21 +56,26 @@ static void updateMvp() {
     g_mvpDirty = false;
 }
 
-static inline uint32_t blendPixel(uint32_t dst, uint32_t src, uint32_t modColor) {
-    uint32_t sa = ((src >> 24) * (modColor >> 24)) / 255;
-    if (sa == 0) return dst;
-    uint32_t sr = (((src >> 16) & 0xFF) * ((modColor >> 16) & 0xFF)) / 255;
-    uint32_t sg = (((src >> 8) & 0xFF) * ((modColor >> 8) & 0xFF)) / 255;
-    uint32_t sb = ((src & 0xFF) * (modColor & 0xFF)) / 255;
-    if (sa >= 254) return 0xFF000000u | (sr << 16) | (sg << 8) | sb;
+// Inputs (src, modColor) are ARGB8888; dst and return value are native Vita ABGR8888
+static inline uint32_t blendPixelToAbgr(uint32_t dstAbgr, uint32_t srcArgb, uint32_t modArgb) {
+    uint32_t sa = ((srcArgb >> 24) * (modArgb >> 24)) / 255;
+    if (sa == 0) return dstAbgr;
+    uint32_t sr = (((srcArgb >> 16) & 0xFF) * ((modArgb >> 16) & 0xFF)) / 255;
+    uint32_t sg = (((srcArgb >> 8) & 0xFF) * ((modArgb >> 8) & 0xFF)) / 255;
+    uint32_t sb = ((srcArgb & 0xFF) * (modArgb & 0xFF)) / 255;
+    if (sa >= 254) return 0xFF000000u | (sb << 16) | (sg << 8) | sr;
     uint32_t inv = 255 - sa;
-    uint32_t dr = (dst >> 16) & 0xFF;
-    uint32_t dg = (dst >> 8) & 0xFF;
-    uint32_t db = dst & 0xFF;
+    uint32_t dr = dstAbgr & 0xFF;
+    uint32_t dg = (dstAbgr >> 8) & 0xFF;
+    uint32_t db = (dstAbgr >> 16) & 0xFF;
     uint32_t rr = (sr * sa + dr * inv) / 255;
     uint32_t rg = (sg * sa + dg * inv) / 255;
     uint32_t rb = (sb * sa + db * inv) / 255;
-    return 0xFF000000u | (rr << 16) | (rg << 8) | rb;
+    return 0xFF000000u | (rb << 16) | (rg << 8) | rr;
+}
+
+static inline uint32_t argbToAbgr(uint32_t c) {
+    return (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16);
 }
 
 struct ClipVert {
@@ -117,7 +124,7 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
             int idx = y * W + x;
             if (z <= g_zb[idx]) {
                 g_zb[idx] = z;
-                uint32_t outCol = v0.col;
+                uint32_t outCol = argbToAbgr(v0.col);
                 if (g_curTex && g_curTexW > 0 && g_curTexH > 0) {
                     float u = w0 * v0.u + w1 * v1.u + w2 * v2.u;
                     float v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
@@ -125,7 +132,7 @@ static void drawTriangle(const ClipVert& v0, const ClipVert& v1, const ClipVert&
                     int ty = ((int)(v * g_curTexH)) % g_curTexH;
                     if ((tx >> 31) & 1) tx += g_curTexW;
                     if ((ty >> 31) & 1) ty += g_curTexH;
-                    outCol = blendPixel(g_fb[idx], g_curTex[ty * g_curTexW + tx], v0.col);
+                    outCol = blendPixelToAbgr(g_fb[idx], g_curTex[ty * g_curTexW + tx], v0.col);
                 }
                 g_fb[idx] = outCol;
             }
@@ -160,8 +167,9 @@ void vita_soft_init(void) {
 
 void vita_soft_begin(uint32_t clearColor) {
     vita_soft_init();
+    uint32_t clearAbgr = argbToAbgr(clearColor);
     for (int i = 0; i < W * H; ++i) {
-        g_fb[i] = clearColor;
+        g_fb[i] = clearAbgr;
         g_zb[i] = 1e9f;
     }
 }
@@ -173,10 +181,9 @@ void vita_soft_end(void) {
     }
     if (!g_dispBuf[0]) return;
     uint32_t* dst = g_dispBuf[g_curBuf];
-    for (int i = 0; i < W * H; ++i) {
-        uint32_t c = g_fb[i];
-        dst[i] = (c & 0xFF00FF00u) | ((c & 0x00FF0000u) >> 16) | ((c & 0x000000FFu) << 16);
-    }
+    sceKernelDcacheWritebackRange(g_fb, sizeof(g_fb));
+    sceDmacMemcpy(dst, g_fb, W * H * sizeof(uint32_t));
+
     SceDisplayFrameBuf fb = {};
     fb.size = sizeof(SceDisplayFrameBuf);
     fb.base = dst;
@@ -208,7 +215,7 @@ void vita_soft_rect(int x0, int y0, int x1, int y1, uint32_t color) {
     for (int y = y0; y <= y1 - 1; ++y) {
         uint32_t* row = g_fb + y * W;
         for (int x = x0; x <= x1 - 1; ++x)
-            row[x] = blendPixel(row[x], color, 0xFFFFFFFFu);
+            row[x] = blendPixelToAbgr(row[x], color, 0xFFFFFFFFu);
     }
 }
 
@@ -229,7 +236,7 @@ void vita_soft_blit(const uint32_t* src, int srcW, int srcH, int srcPitchBytes,
             if (px <= -1 || px >= W) continue;
             int tx = sx + (x * sw) / dw;
             if (tx <= -1 || tx >= srcW) continue;
-            drow[px] = blendPixel(drow[px], srow[tx], modColor);
+            drow[px] = blendPixelToAbgr(drow[px], srow[tx], modColor);
         }
     }
 }
