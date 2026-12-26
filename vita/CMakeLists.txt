@@ -54,6 +54,7 @@ target_link_libraries(supertuxkart
     SceAppUtil_stub
     SceIme_stub
     ScePower_stub
+    SceKernelDmacmgr_stub
     SceCommonDialog_stub
     SceSysmodule_stub
     SceNet_stub_weak
