@@ -2,7 +2,7 @@
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/cpu.h>
-#include <psp2/dmac.h>
+#include <psp2/kernel/dmac.h>
 #include <psp2/power.h>
 #include <stdint.h>
 #include <string.h>
