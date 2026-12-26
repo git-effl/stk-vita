@@ -11,12 +11,12 @@
 #include <vector>
 
 namespace {
-constexpr int W = 480;
-constexpr int H = 272;
+constexpr int W = 640;
+constexpr int H = 363;
 
-// 3 horizontal screen bands across 272 rows (Core 0, Core 1, Core 2)
-constexpr int BAND_Y0[3] = { 0,  91,  182 };
-constexpr int BAND_Y1[3] = { 90, 181, 271 };
+// 3 exact 121-row horizontal bands across 363 rows (Core 0, Core 1, Core 2)
+constexpr int BAND_Y0[3] = { 0,   121, 242 };
+constexpr int BAND_Y1[3] = { 120, 241, 362 };
 
 alignas(64) static uint32_t g_fb[W * H];
 alignas(64) static float g_zb[W * H];
