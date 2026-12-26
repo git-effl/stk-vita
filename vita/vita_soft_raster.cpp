@@ -1,5 +1,6 @@
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/power.h>
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -139,6 +140,8 @@ void vita_soft_init(void) {
     static bool initialized = false;
     if (initialized) return;
     initialized = true;
+    scePowerSetArmClockFrequency(444);
+    scePowerSetBusClockFrequency(222);
     matIdentity(g_proj);
     matIdentity(g_view);
     matIdentity(g_world);
@@ -164,6 +167,10 @@ void vita_soft_begin(uint32_t clearColor) {
 }
 
 void vita_soft_end(void) {
+    if (scePowerGetArmClockFrequency() != 444) {
+        scePowerSetArmClockFrequency(444);
+        scePowerSetBusClockFrequency(222);
+    }
     if (!g_dispBuf[0]) return;
     uint32_t* dst = g_dispBuf[g_curBuf];
     for (int i = 0; i < W * H; ++i) {
