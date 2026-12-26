@@ -14,7 +14,7 @@ namespace irr
     }
 
     CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters& param)
-        : CIrrDeviceStub(param), Window(nullptr), MouseX(0), MouseY(0), Width(960), Height(544), Close(false)
+        : CIrrDeviceStub(param), Window(nullptr), MouseX(0), MouseY(0), Width(640), Height(363), Close(false)
     {
         scePowerSetArmClockFrequency(444);
         scePowerSetBusClockFrequency(222);
